@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Right vs Wrong</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: #0f172a;
+      color: #e2e8f0;
+    }
+
+    .progress {
+      padding: 12px 20px;
+      text-align: center;
+      font-size: 14px;
+      color: #94a3b8;
+      border-bottom: 1px solid #334155;
+    }
+
+    .container {
+      display: flex;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+    }
+
+    .choice {
+      width: 50%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 24px;
+      cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s, opacity 0.2s;
+      border: none;
+      background: transparent;
+      font: inherit;
+      color: inherit;
+      text-align: center;
+    }
+
+    .choice:focus-visible {
+      outline: 3px solid #38bdf8;
+      outline-offset: -3px;
+    }
+
+    .choice:hover:not(:disabled) {
+      transform: scale(1.01);
+    }
+
+    .choice:disabled {
+      cursor: default;
+      opacity: 0.85;
+    }
+
+    .choice--left {
+      background: linear-gradient(160deg, #1e293b 0%, #0f172a 100%);
+      border-right: 1px solid #334155;
+    }
+
+    .choice--right {
+      background: linear-gradient(200deg, #1e293b 0%, #0f172a 100%);
+    }
+
+    .choice img {
+      width: min(90%, 420px);
+      max-height: 45vh;
+      object-fit: cover;
+      border-radius: 12px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+      margin-bottom: 16px;
+      pointer-events: none;
+    }
+
+    .choice-label {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #64748b;
+      margin-bottom: 6px;
+    }
+
+    .feedback-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 23, 42, 0.82);
+      z-index: 10;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+    }
+
+    .feedback-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .feedback-box {
+      padding: 32px 48px;
+      border-radius: 16px;
+      text-align: center;
+      max-width: 90%;
+      transform: scale(0.92);
+      transition: transform 0.25s;
+    }
+
+    .feedback-overlay.visible .feedback-box {
+      transform: scale(1);
+    }
+
+    .feedback-box--wrong {
+      background: #7f1d1d;
+      color: #fecaca;
+      border: 2px solid #f87171;
+    }
+
+    .feedback-box--correct {
+      background: #064e3b;
+      color: #bbf7d0;
+      border: 2px solid #4ade80;
+    }
+
+    .feedback-box h2 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    .feedback-box p {
+      margin: 0;
+      font-size: 16px;
+      opacity: 0.95;
+    }
+
+    .done-screen {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px;
+      text-align: center;
+    }
+
+    .done-screen.visible {
+      display: flex;
+    }
+
+    .done-screen h1 {
+      color: #4ade80;
+      margin-bottom: 12px;
+    }
+
+    .done-screen button {
+      margin-top: 24px;
+      padding: 12px 28px;
+      font-size: 16px;
+      border-radius: 8px;
+      border: none;
+      background: #0ea5e9;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .done-screen button:hover {
+      background: #0284c7;
+    }
+
+    .quiz-root.hidden {
+      display: none;
+    }
+
+    @media (max-width: 900px) {
+      .container {
+        flex-direction: column;
+      }
+
+      .choice {
+        width: 100%;
+        min-height: 42vh;
+        border-right: none;
+        border-bottom: 1px solid #334155;
+      }
+
+      .choice--right {
+        border-bottom: none;
+      }
+
+      .choice img {
+        max-height: 28vh;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="progress" id="progress" aria-live="polite">Round 1 of 3</div>
+
+  <div class="quiz-root" id="quizRoot">
+    <div class="container">
+      <button type="button" class="choice choice--left" id="leftChoice" aria-label="Left image option">
+        <span class="choice-label">Left</span>
+        <img id="leftImg" src="" alt="" width="420" height="320">
+      </button>
+      <button type="button" class="choice choice--right" id="rightChoice" aria-label="Right image option">
+        <span class="choice-label">Right</span>
+        <img id="rightImg" src="" alt="" width="420" height="320">
+      </button>
+    </div>
+  </div>
+
+  <div class="done-screen" id="doneScreen">
+    <h1>Well done</h1>
+    <p>You picked the right choice each time.</p>
+    <button type="button" id="restartBtn">Start again</button>
+  </div>
+
+  <div class="feedback-overlay" id="feedbackOverlay" role="dialog" aria-modal="true" aria-labelledby="feedbackTitle">
+    <div class="feedback-box" id="feedbackBox">
+      <h2 id="feedbackTitle"></h2>
+      <p id="feedbackText"></p>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Template per round: two image URLs and which side is correct (before random swap).
+     * Replace src URLs with your own files (e.g. images/sleep-wrong.jpg).
+     */
+    const ROUNDS_TEMPLATE = [
+      {
+        leftSrc: 'https://picsum.photos/seed/wrongflat/500/400',
+        rightSrc: 'https://picsum.photos/seed/nature/500/400',
+        leftAlt: 'Scenario A — not the best for reflux',
+        rightAlt: 'Scenario B — better for reflux',
+        correctIsLeft: false
+      },
+      {
+        leftSrc: 'https://picsum.photos/seed/meallate/500/400',
+        rightSrc: 'https://picsum.photos/seed/mealearly/500/400',
+        leftAlt: 'Heavy meal right before lying down',
+        rightAlt: 'Eating earlier before bed',
+        correctIsLeft: false
+      },
+      {
+        leftSrc: 'https://picsum.photos/seed/triggers/500/400',
+        rightSrc: 'https://picsum.photos/seed/mildfood/500/400',
+        leftAlt: 'Many common reflux triggers together',
+        rightAlt: 'Gentler choices for sensitive digestion',
+        correctIsLeft: false
+      }
+    ];
+
+    function buildRounds() {
+      return ROUNDS_TEMPLATE.map((r) => {
+        const copy = {
+          leftSrc: r.leftSrc,
+          rightSrc: r.rightSrc,
+          leftAlt: r.leftAlt,
+          rightAlt: r.rightAlt,
+          correctIsLeft: r.correctIsLeft
+        };
+        if (Math.random() < 0.5) {
+          const t = copy.leftSrc;
+          copy.leftSrc = copy.rightSrc;
+          copy.rightSrc = t;
+          const ta = copy.leftAlt;
+          copy.leftAlt = copy.rightAlt;
+          copy.rightAlt = ta;
+          copy.correctIsLeft = !copy.correctIsLeft;
+        }
+        return copy;
+      });
+    }
+
+    let rounds = buildRounds();
+
+    const progressEl = document.getElementById('progress');
+    const quizRoot = document.getElementById('quizRoot');
+    const doneScreen = document.getElementById('doneScreen');
+    const leftChoice = document.getElementById('leftChoice');
+    const rightChoice = document.getElementById('rightChoice');
+    const leftImg = document.getElementById('leftImg');
+    const rightImg = document.getElementById('rightImg');
+    const feedbackOverlay = document.getElementById('feedbackOverlay');
+    const feedbackBox = document.getElementById('feedbackBox');
+    const feedbackTitle = document.getElementById('feedbackTitle');
+    const feedbackText = document.getElementById('feedbackText');
+    const restartBtn = document.getElementById('restartBtn');
+
+    let roundIndex = 0;
+    let locked = false;
+
+    function applyRound() {
+      const r = rounds[roundIndex];
+      leftImg.src = r.leftSrc;
+      leftImg.alt = r.leftAlt;
+      rightImg.src = r.rightSrc;
+      rightImg.alt = r.rightAlt;
+      progressEl.textContent = `Round ${roundIndex + 1} of ${rounds.length}`;
+      leftChoice.disabled = false;
+      rightChoice.disabled = false;
+      locked = false;
+    }
+
+    function showFeedback(isCorrect) {
+      feedbackBox.classList.remove('feedback-box--wrong', 'feedback-box--correct');
+      if (isCorrect) {
+        feedbackBox.classList.add('feedback-box--correct');
+        feedbackTitle.textContent = 'Correct';
+        feedbackText.textContent = 'Nice — that is the better choice.';
+      } else {
+        feedbackBox.classList.add('feedback-box--wrong');
+        feedbackTitle.textContent = 'Wrong';
+        feedbackText.textContent = 'Try the other image.';
+      }
+      feedbackOverlay.classList.add('visible');
+    }
+
+    function hideFeedback() {
+      feedbackOverlay.classList.remove('visible');
+    }
+
+    function handlePick(clickedLeft) {
+      if (locked) return;
+      const r = rounds[roundIndex];
+      const isCorrect = clickedLeft === r.correctIsLeft;
+      locked = true;
+      leftChoice.disabled = true;
+      rightChoice.disabled = true;
+      showFeedback(isCorrect);
+      if (isCorrect) {
+        window.setTimeout(() => {
+          hideFeedback();
+          roundIndex += 1;
+          if (roundIndex >= rounds.length) {
+            quizRoot.classList.add('hidden');
+            progressEl.style.display = 'none';
+            doneScreen.classList.add('visible');
+          } else {
+            applyRound();
+          }
+        }, 1400);
+      } else {
+        window.setTimeout(() => {
+          hideFeedback();
+          leftChoice.disabled = false;
+          rightChoice.disabled = false;
+          locked = false;
+        }, 1200);
+      }
+    }
+
+    leftChoice.addEventListener('click', () => handlePick(true));
+    rightChoice.addEventListener('click', () => handlePick(false));
+
+    restartBtn.addEventListener('click', () => {
+      rounds = buildRounds();
+      roundIndex = 0;
+      doneScreen.classList.remove('visible');
+      quizRoot.classList.remove('hidden');
+      progressEl.style.display = '';
+      applyRound();
+    });
+
+    applyRound();
+  </script>
+</body>
+</html>
